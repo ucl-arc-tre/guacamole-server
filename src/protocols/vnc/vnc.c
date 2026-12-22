@@ -17,14 +17,13 @@
  * under the License.
  */
 
-#include "config.h"
-
 #include "auth.h"
 #include "client.h"
 #include "clipboard.h"
 #include "common/clipboard.h"
 #include "cursor.h"
 #include "display.h"
+#include "input.h"
 #include "log.h"
 #include "settings.h"
 #include "vnc.h"
@@ -243,6 +242,9 @@ rfbClient* guac_vnc_get_client(guac_client* client) {
     vnc_client->rfb_GotCopyRect = rfb_client->GotCopyRect;
     rfb_client->GotCopyRect = guac_vnc_copyrect;
 
+    /* Lock key state (KeyboardLedState) update handler */
+    rfb_client->HandleKeyboardLedState = guac_vnc_keyboard_led_state;
+
 #ifdef ENABLE_VNC_TLS_LOCKING
     /* TLS Locking and Unlocking */
     rfb_client->LockWriteToTLS = guac_vnc_lock_write_to_tls;
@@ -455,6 +457,20 @@ void* guac_vnc_client_thread(void* data) {
     guac_client* client = (guac_client*) data;
     guac_vnc_client* vnc_client = (guac_vnc_client*) client->data;
     guac_vnc_settings* settings = vnc_client->settings;
+
+    /* VNC has no default port (0 == unspecified), so suppress a misleading
+     * ":0" in the details of the connection. */
+    char vnc_port[GUAC_USHORT_STRING_BUFSIZE];
+    if (settings->port == 0
+            || guac_itoa_safe(vnc_port, sizeof(vnc_port),
+                    settings->port) < 1)
+        vnc_port[0] = '\0';
+
+    guac_client_set_info(client, &(guac_client_info) {
+        .username = settings->username,
+        .hostname = settings->hostname,
+        .port = vnc_port
+    });
 
     /* If Wake-on-LAN is enabled, attempt to wake. */
     if (settings->wol_send_packet) {

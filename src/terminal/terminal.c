@@ -17,8 +17,6 @@
  * under the License.
  */
 
-#include "config.h"
-
 #include "common/clipboard.h"
 #include "common/cursor.h"
 #include "common/iconv.h"
@@ -52,6 +50,7 @@
 #include <guacamole/protocol.h>
 #include <guacamole/socket.h>
 #include <guacamole/string.h>
+#include <guacamole/thread.h>
 #include <guacamole/timestamp.h>
 #include <guacamole/user.h>
 
@@ -304,6 +303,16 @@ static void calculate_rows_and_columns(guac_terminal* term,
     /* Keep width within predefined maximum */
     if (*columns > GUAC_TERMINAL_MAX_COLUMNS)
         *columns = GUAC_TERMINAL_MAX_COLUMNS;
+
+    /* The terminal must always contain at least one character cell, even if
+     * the available display area is smaller than a single character. A zero
+     * dimension produces empty ranges that the display operations cannot
+     * represent. */
+    if (*rows < 1)
+        *rows = 1;
+
+    if (*columns < 1)
+        *columns = 1;
 }
 
 /**
@@ -413,6 +422,10 @@ guac_terminal* guac_terminal_create(guac_client* client,
     /* Fail if display init failed */
     if (term->display == NULL) {
         guac_client_log(client, GUAC_LOG_DEBUG, "Display initialization failed");
+        guac_terminal_buffer_free(term->alternate_buffer);
+        free((char *)(term->color_scheme));
+        guac_terminal_buffer_free(term->current_buffer);
+        free((char *)(term->font_name));
         guac_mem_free(term);
         return NULL;
     }
@@ -498,8 +511,8 @@ guac_terminal* guac_terminal_create(guac_client* client,
     guac_common_cursor_set_blank(term->cursor);
 
     /* Start terminal thread */
-    if (pthread_create(&(term->thread), NULL,
-                guac_terminal_thread, (void*) term)) {
+    if (guac_thread_create(&term->thread, guac_terminal_thread,
+            (void*) term, "term-render")) {
         guac_terminal_free(term);
         return NULL;
     }
@@ -549,7 +562,7 @@ void guac_terminal_free(guac_terminal* term) {
     guac_terminal_stop(term);
 
     /* Wait for render thread to finish */
-    pthread_join(term->thread, NULL);
+    guac_thread_join(&term->thread, NULL);
 
     /* Close and flush any open pipe stream */
     guac_terminal_pipe_stream_close(term);

@@ -17,12 +17,12 @@
  * under the License.
  */
 
-#include "config.h"
 #include "display-priv.h"
 #include "guacamole/client.h"
 #include "guacamole/display.h"
 #include "guacamole/flag.h"
 #include "guacamole/mem.h"
+#include "guacamole/thread.h"
 #include "guacamole/timestamp.h"
 
 /**
@@ -191,7 +191,8 @@ guac_display_render_thread* guac_display_render_thread_create(guac_display* disp
 
     /* Start render thread (this will immediately begin blocking until frame
      * modification or readiness is signalled) */
-    pthread_create(&render_thread->thread, NULL, guac_display_render_loop, render_thread);
+    guac_thread_create(&render_thread->thread, guac_display_render_loop,
+            render_thread, "disp-render");
 
     return render_thread;
 
@@ -223,7 +224,7 @@ void guac_display_render_thread_destroy(guac_display_render_thread* render_threa
 
     /* Clean up render thread after signalling it to stop */
     guac_flag_set(&render_thread->state, GUAC_DISPLAY_RENDER_THREAD_STATE_STOPPING);
-    pthread_join(render_thread->thread, NULL);
+    guac_thread_join(&render_thread->thread, NULL);
 
     /* Free remaining resources */
     guac_flag_destroy(&render_thread->state);

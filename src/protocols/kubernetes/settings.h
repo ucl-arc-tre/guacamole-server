@@ -31,6 +31,14 @@
 #define GUAC_KUBERNETES_DEFAULT_PORT 8080
 
 /**
+ * The maximum number of bytes to permit for the name identifying the Kubernetes pod and
+ * container served by a connection, including the null terminator. This length
+ * applies to representing the connection in a human-readable way and has no
+ * impact on where connections may be routed.
+ */
+#define GUAC_KUBERNETES_MAX_NAME_LENGTH 256
+
+/**
  * The name of the Kubernetes namespace that should be used by default if no
  * specific Kubernetes namespace is provided.
  */

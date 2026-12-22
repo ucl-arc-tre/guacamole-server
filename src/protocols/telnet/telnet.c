@@ -17,8 +17,6 @@
  * under the License.
  */
 
-#include "config.h"
-
 #include "argv.h"
 #include "telnet.h"
 #include "terminal/terminal.h"
@@ -29,6 +27,7 @@
 #include <guacamole/protocol.h>
 #include <guacamole/recording.h>
 #include <guacamole/tcp.h>
+#include <guacamole/thread.h>
 #include <guacamole/timestamp.h>
 #include <guacamole/wol-constants.h>
 #include <guacamole/wol.h>
@@ -495,9 +494,18 @@ void* guac_telnet_client_thread(void* data) {
     guac_telnet_client* telnet_client = (guac_telnet_client*) client->data;
     guac_telnet_settings* settings = telnet_client->settings;
 
-    pthread_t input_thread;
+    guac_thread input_thread;
     char buffer[8192];
     int wait_result;
+
+    const char* telnet_port = settings->port != NULL
+            ? settings->port : GUAC_TELNET_DEFAULT_PORT;
+
+    guac_client_set_info(client, &(guac_client_info) {
+        .username = settings->username,
+        .hostname = settings->hostname,
+        .port = telnet_port
+    });
 
     /* If Wake-on-LAN is enabled, attempt to wake. */
     if (settings->wol_send_packet) {
@@ -608,7 +616,7 @@ void* guac_telnet_client_thread(void* data) {
         guac_terminal_start(telnet_client->term);
 
     /* Start input thread */
-    if (pthread_create(&(input_thread), NULL, __guac_telnet_input_thread, (void*) client)) {
+    if (guac_thread_create(&input_thread, __guac_telnet_input_thread, (void*) client, "telnet-stdin")) {
         guac_client_abort(client, GUAC_PROTOCOL_STATUS_SERVER_ERROR, "Unable to start input thread");
         return NULL;
     }
@@ -631,7 +639,7 @@ void* guac_telnet_client_thread(void* data) {
 
     /* Kill client and Wait for input thread to die */
     guac_client_stop(client);
-    pthread_join(input_thread, NULL);
+    guac_thread_join(&input_thread, NULL);
 
     guac_client_log(client, GUAC_LOG_INFO, "Telnet connection ended.");
     return NULL;

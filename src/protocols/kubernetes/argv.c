@@ -17,7 +17,6 @@
  * under the License.
  */
 
-#include "config.h"
 #include "argv.h"
 #include "kubernetes.h"
 #include "terminal/terminal.h"
@@ -35,6 +34,10 @@ int guac_kubernetes_argv_callback(guac_user* user, const char* mimetype,
     guac_client* client = user->client;
     guac_kubernetes_client* kubernetes_client = (guac_kubernetes_client*) client->data;
     guac_terminal* terminal = kubernetes_client->term;
+
+    /* Skip if terminal not yet ready */
+    if (terminal == NULL)
+        return 0;
 
     /* Update color scheme */
     if (strcmp(name, GUAC_KUBERNETES_ARGV_COLOR_SCHEME) == 0)
@@ -73,6 +76,10 @@ void* guac_kubernetes_send_current_argv_batch(
 
     guac_kubernetes_client* kubernetes_client = (guac_kubernetes_client*) client->data;
     guac_terminal* terminal = kubernetes_client->term;
+
+    /* Skip if terminal not yet ready */
+    if (terminal == NULL)
+        return NULL;
 
     /* Send current color scheme */
     guac_client_stream_argv(client, socket, "text/plain",

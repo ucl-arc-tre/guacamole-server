@@ -26,6 +26,7 @@
 #include <guacamole/protocol.h>
 #include <guacamole/socket.h>
 #include <guacamole/stream.h>
+#include <guacamole/thread.h>
 #include <guacamole/user.h>
 
 #include <errno.h>
@@ -494,8 +495,8 @@ void* guac_rdp_print_job_alloc(guac_user* user, void* data) {
     pthread_mutex_init(&job->state_lock, NULL);
 
     /* Start output thread */
-    pthread_create(&job->output_thread, NULL,
-            guac_rdp_print_job_output_thread, job);
+    guac_thread_create(&job->output_thread,
+            guac_rdp_print_job_output_thread, job, "rdp-print");
 
     /* Print job allocated successfully */
     return job;
@@ -656,7 +657,7 @@ void guac_rdp_print_job_free(guac_rdp_print_job* job) {
      * other threads sending outstanding messages (resulting in deadlock if
      * those messages are blocked) */
     int unlock_status = pthread_mutex_unlock(&(rdp_client->message_lock));
-    pthread_join(job->output_thread, NULL);
+    guac_thread_join(&job->output_thread, NULL);
 
     /* Restore RDP message lock state */
     if (!unlock_status)

@@ -24,6 +24,8 @@
 #
 
 AUTOMAKE_OPTIONS = foreign 
+
+AM_CPPFLAGS = -include config.h
 ACLOCAL_AMFLAGS = -I m4
 
 #
@@ -34,6 +36,7 @@ check_PROGRAMS = test_terminal
 TESTS = $(check_PROGRAMS)
 
 test_terminal_SOURCES =            \
+    buffer/copy-columns.c         \
     selection-point/enclose-text.c \
     selection-point/point-after.c  \
     selection-point/rounding.c

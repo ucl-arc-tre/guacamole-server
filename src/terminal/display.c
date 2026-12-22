@@ -17,8 +17,6 @@
  * under the License.
  */
 
-#include "config.h"
-
 #include "common/surface.h"
 #include "terminal/common.h"
 #include "terminal/display.h"
@@ -269,6 +267,10 @@ guac_terminal_display* guac_terminal_display_alloc(guac_client* client,
     if (guac_terminal_display_set_font(display, font_name, font_size, dpi)) {
         guac_client_abort(display->client, GUAC_PROTOCOL_STATUS_SERVER_ERROR,
                 "Unable to set initial font \"%s\"", font_name);
+        guac_common_surface_free(display->display_surface);
+        guac_client_free_layer(client, display->display_layer);
+        guac_client_free_layer(client, display->select_layer);
+        guac_mem_free(display->default_palette);
         guac_mem_free(display);
         return NULL;
     }
@@ -356,6 +358,11 @@ void guac_terminal_display_copy_columns(guac_terminal_display* display, int row,
     if (row < 0 || row >= display->height)
         return;
 
+    /* Ignore operations for which no source column has a destination within
+     * the display */
+    if (offset >= display->width || -offset >= display->width)
+        return;
+
     /* Fit relevant extents of operation within bounds (NOTE: Because this
      * operation is relative and represents the destination with an offset,
      * there's no need to recalculate the destination region - the offset
@@ -405,6 +412,11 @@ void guac_terminal_display_copy_columns(guac_terminal_display* display, int row,
 
 void guac_terminal_display_copy_rows(guac_terminal_display* display,
         int start_row, int end_row, int offset) {
+
+    /* Ignore operations for which no source row has a destination within the
+     * display */
+    if (offset >= display->height || -offset >= display->height)
+        return;
 
     /* Fit relevant extents of operation within bounds (NOTE: Because this
      * operation is relative and represents the destination with an offset,
@@ -481,7 +493,7 @@ void guac_terminal_display_set_columns(guac_terminal_display* display, int row,
         return;
 
     /* Ignore operations outside display bounds */
-    if (row < 0 || row >= display->height)
+    if (row < 0 || row >= display->height || display->width == 0)
         return;
 
     /* Fit range within bounds */

@@ -17,7 +17,6 @@
  * under the License.
  */
 
-#include "config.h"
 #include "argv.h"
 #include "ssh.h"
 #include "terminal/terminal.h"
@@ -37,6 +36,10 @@ int guac_ssh_argv_callback(guac_user* user, const char* mimetype,
     guac_client* client = user->client;
     guac_ssh_client* ssh_client = (guac_ssh_client*) client->data;
     guac_terminal* terminal = ssh_client->term;
+
+    /* Skip if terminal not yet ready */
+    if (terminal == NULL)
+        return 0;
 
     /* Update color scheme */
     if (strcmp(name, GUAC_SSH_ARGV_COLOR_SCHEME) == 0)
@@ -81,6 +84,10 @@ void guac_ssh_send_current_argv_batch(guac_client* client, guac_socket* socket) 
 
     guac_ssh_client* ssh_client = (guac_ssh_client*) client->data;
     guac_terminal* terminal = ssh_client->term;
+
+    /* Skip if terminal not yet ready */
+    if (terminal == NULL)
+        return;
 
     /* Send current color scheme */
     guac_client_stream_argv(client, socket, "text/plain",
